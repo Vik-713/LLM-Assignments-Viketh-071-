@@ -1,0 +1,20 @@
+# OS & Editor
+.DS_Store
+*.swp
+*.swo
+.vscode/
+
+# Python Environments & Caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Secrets
+.env
+
+# Local Vector Stores
+chroma_db/
+qdrant_db/

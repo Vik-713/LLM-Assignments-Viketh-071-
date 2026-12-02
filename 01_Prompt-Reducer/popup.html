@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Prompt Reducer — Viketh</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body data-theme="dark">
+  <div class="app-wrapper">
+    <!-- Compact Header -->
+    <header class="app-header">
+      <div class="brand">
+        <div class="brand-badge">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 19l7-7 3 3-7 7-3-3z"></path>
+            <path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"></path>
+            <path d="M2 2l7.586 7.586"></path>
+            <circle cx="11" cy="11" r="2"></circle>
+          </svg>
+        </div>
+        <span class="brand-title">Prompt Reducer <small style="font-size:0.65em;opacity:0.72;font-weight:500;">by Viketh</small></span>
+      </div>
+
+      <div class="header-actions">
+        <div class="category-tag" id="intentBadge" title="Detected context">
+          <span id="intentIcon">✍️</span>
+          <span id="intentText">General</span>
+        </div>
+        <button id="historyIconBtn" class="icon-btn" title="Recent Drafts">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="10"></circle>
+            <polyline points="12 6 12 12 16 14"></polyline>
+          </svg>
+          <span class="badge-count" id="headerHistoryCount">0</span>
+        </button>
+        <button id="themeToggleBtn" class="icon-btn" title="Toggle Theme (Studio Dark / Warm Paper)">
+          <span id="themeIcon">☀️</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Compact Tone Segmented Bar -->
+    <div class="style-selector">
+      <button class="style-btn" data-mode="raw" title="Preserves exact words, only fixing typos">
+        <span>✏️</span> Typo Fix
+      </button>
+      <button class="style-btn" data-mode="natural" title="Articulate, natural human tone">
+        <span>✍️</span> Natural
+      </button>
+      <button class="style-btn active" data-mode="concise" title="Maximum token reduction: strips fluff, filler and jargon">
+        <span>⚡</span> Crisp
+      </button>
+      <button class="style-btn" data-mode="friendly" title="Warm and polite human tone">
+        <span>🤝</span> Friendly
+      </button>
+    </div>
+
+    <!-- Writing Canvas (Draft) -->
+    <section class="card input-card">
+      <div class="card-meta">
+        <span class="card-label">Your Draft</span>
+        <span class="counter" id="inputCounts">0 words • ~0s read</span>
+      </div>
+      <div class="input-wrap">
+        <textarea 
+          id="promptInput" 
+          rows="2" 
+          placeholder="Type or paste draft... (e.g. 'can u pls wotk on pyhton code to fix teh strcutre')"
+          spellcheck="false"
+        ></textarea>
+      </div>
+      
+      <!-- Canvas Action Bar -->
+      <div class="canvas-footer">
+        <button id="demoChipBtn" class="demo-chip" title="Paste a quick sample with typos">
+          <span>💡 Sample</span>
+        </button>
+        <div class="action-bar">
+          <button id="applyDraftBtn" class="btn btn-secondary" title="Fix typos directly in draft above" style="display: none;">
+            Fix in Draft
+          </button>
+          <button id="clearBtn" class="btn btn-ghost" title="Clear input">Clear</button>
+          <button id="optimizeBtn" class="btn btn-primary" title="Polish text (⌘↵ or Ctrl+Enter)">
+            <span>Polish</span>
+            <kbd class="shortcut-kbd">⌘↵</kbd>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Live Typo Correction Card (Appears only when typos detected) -->
+    <div class="typo-alert" id="typoBadge" style="display: none;">
+      <div class="typo-alert-header">
+        <div class="typo-title-group">
+          <span class="typo-alert-icon">✏️</span>
+          <span class="typo-alert-title" id="typoCountTitle">Corrected:</span>
+        </div>
+        <button id="quickApplyBtn" class="quick-apply-btn" title="Apply corrections into draft above">
+          Apply to Draft ↵
+        </button>
+      </div>
+      <div class="typo-tags-grid" id="typoTagsGrid"></div>
+    </div>
+
+    <!-- Efficiency & Token Metric Pill (Hidden when 0 savings) -->
+    <div class="metrics-bar" id="metricsCard" style="display: none;">
+      <span class="metric-text">
+        Tokens: <span id="metricOrigTokens">0</span> → <b id="metricReducedTokens">0</b>
+      </span>
+      <span class="savings-chip" id="metricSavingsPercent">-0%</span>
+    </div>
+
+    <!-- Output Section (Always shows polished result) -->
+    <section class="card output-card">
+      <div class="output-header">
+        <div class="tab-group">
+          <button class="tab-btn active" data-tab="reduced">✨ Polished</button>
+          <button class="tab-btn" data-tab="diff">🔍 Diff</button>
+        </div>
+        <button id="copyBtn" class="btn btn-copy" title="Copy to clipboard">
+          <svg id="copySvg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+          </svg>
+          <span id="copyBtnText">Copy</span>
+        </button>
+      </div>
+
+      <!-- Main Output Box -->
+      <div id="outputBox" class="output-content empty">
+        <span class="placeholder-msg">Your reduced prompt (fewer tokens, typos fixed) will appear here.</span>
+      </div>
+
+      <!-- Visual Diff View -->
+      <div id="diffBox" class="diff-content" style="display: none;"></div>
+
+      <!-- Quick Casing Bar -->
+      <div class="case-bar" id="transformBar" style="display: none;">
+        <span class="case-label">Case:</span>
+        <button class="case-btn active" data-transform="default">Sentence</button>
+        <button class="case-btn" data-transform="title">Title</button>
+        <button class="case-btn" data-transform="upper">UPPER</button>
+        <button class="case-btn" data-transform="lower">lower</button>
+      </div>
+    </section>
+
+    <!-- Compact Recent Drafts Modal/Drawer -->
+    <section class="card history-card" id="historyCard">
+      <div class="history-toggle" id="historyToggle">
+        <span class="history-label">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="10"></circle>
+            <polyline points="12 6 12 12 16 14"></polyline>
+          </svg>
+          Recent Drafts (<span id="historyCount">0</span>)
+        </span>
+        <span class="history-chevron">▼</span>
+      </div>
+      <div class="history-dropdown" id="historyBody" style="display: none;">
+        <div id="historyList" class="history-list">
+          <div class="history-empty">No previous drafts yet</div>
+        </div>
+        <div class="history-footer">
+          <button id="clearHistoryBtn" class="btn-link">Clear history</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Floating Feedback Toast -->
+    <div id="toast" class="toast">Copied to clipboard</div>
+  </div>
+
+  <script src="reducer.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>
