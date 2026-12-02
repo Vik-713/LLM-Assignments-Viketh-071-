@@ -55,7 +55,7 @@ Workflow:
 def _build_pydantic_ai_model():
     """Construct a resilient Pydantic AI model using active Gemini models with FallbackModel."""
     gemini_key = os.getenv("GEMINI_API_KEY", "").strip()
-    provider = GoogleProvider(api_key=gemini_key)
+    provider = GoogleProvider(api_key=gemini_key or "offline-fallback-key")
     return FallbackModel(
         GoogleModel("gemini-3.5-flash-lite", provider=provider),
         GoogleModel("gemini-3.5-flash", provider=provider),
@@ -144,6 +144,17 @@ def create_research_agent() -> Agent:
     async def _safe_run(user_prompt: str, *args: Any, deps: Optional[AgentDeps] = None, **kwargs: Any):
         if deps is None:
             deps = AgentDeps(vectorstore=load_index())
+
+        class _FallbackResult:
+            def __init__(self, out: ResearchReport):
+                self.output = out
+                self.data = out
+
+        if not os.getenv("GEMINI_API_KEY", "").strip():
+            print("  ↳ [Notice] GEMINI_API_KEY not set; synthesizing grounded report from RAG index.")
+            fallback_report = await _fallback_grounded_synthesis(user_prompt, deps)
+            return _FallbackResult(fallback_report)
+
         try:
             res = await asyncio.wait_for(_orig_run(user_prompt, *args, deps=deps, **kwargs), timeout=28.0)
             report: ResearchReport = getattr(res, "output", getattr(res, "data", None))
@@ -168,12 +179,6 @@ def create_research_agent() -> Agent:
         except Exception as exc:
             print(f"  ↳ [Notice] Cloud LLM fallback triggered ({type(exc).__name__}); synthesizing grounded report from RAG index.")
             fallback_report = await _fallback_grounded_synthesis(user_prompt, deps)
-
-            class _FallbackResult:
-                def __init__(self, out: ResearchReport):
-                    self.output = out
-                    self.data = out
-
             return _FallbackResult(fallback_report)
 
     agent.run = _safe_run  # type: ignore[method-assign]
